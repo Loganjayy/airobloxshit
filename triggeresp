@@ -98,24 +98,44 @@ CreateToggle("ESP", UDim2.new(0.05, 0, 0, 90), function()
     return Config.ESP
 end)
 
+-- // Logic Helpers \\ --
+local function IsTeammate(player)
+    if not Config.TeamCheck then return false end
+    if player.Team == LocalPlayer.Team then return true end
+    -- Arsenal Support (TeamColor sometimes used)
+    if player.TeamColor == LocalPlayer.TeamColor then return true end
+    return false
+end
+
 -- // TriggerBot Logic \\ --
 RunService.RenderStepped:Connect(function()
     if Config.TriggerBot then
-        local target = Mouse.Target
-        if target and target.Parent then
-            local character = target.Parent
-            local humanoid = character:FindFirstChild("Humanoid")
+        local mouseParams = RaycastParams.new()
+        mouseParams.FilterType = Enum.RaycastFilterType.Exclude
+        mouseParams.FilterDescendantsInstances = {LocalPlayer.Character, Camera}
+        
+        -- Use Mouse.UnitRay for accurate direction
+        local rayOrigin = Camera.CFrame.Position
+        local rayDirection = Mouse.UnitRay.Direction * 1000
+        
+        local raycastResult = workspace:Raycast(rayOrigin, rayDirection, mouseParams)
+        
+        if raycastResult and raycastResult.Instance then
+            local hitPart = raycastResult.Instance
+            -- Check if part belongs to a character (search up hierarchy)
+            local character = hitPart:FindFirstAncestorOfClass("Model")
             
-            if humanoid and humanoid.Health > 0 then
-                local player = Players:GetPlayerFromCharacter(character)
-                if player and player ~= LocalPlayer then
-                    -- Team Check
-                    if Config.TeamCheck and player.Team == LocalPlayer.Team then return end
-                    
-                    -- Click
-                    mouse1press()
-                    task.wait()
-                    mouse1release()
+            if character then
+                local humanoid = character:FindFirstChild("Humanoid")
+                if humanoid and humanoid.Health > 0 then
+                    local player = Players:GetPlayerFromCharacter(character)
+                    if player and player ~= LocalPlayer then
+                        if not IsTeammate(player) then
+                            mouse1press()
+                            task.wait()
+                            mouse1release()
+                        end
+                    end
                 end
             end
         end
@@ -226,3 +246,4 @@ Players.PlayerAdded:Connect(function(p)
         UpdateESP(p)
     end)
 end)
+
