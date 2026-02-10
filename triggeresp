@@ -1,0 +1,228 @@
+-- Universal Script with TriggerBot and ESP
+-- Created for Charlie Kirk Executor (xeno)
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+local Mouse = LocalPlayer:GetMouse()
+local Camera = workspace.CurrentCamera
+
+local Config = {
+    TriggerBot = false,
+    ESP = false,
+    TeamCheck = true
+}
+
+-- // UI Creation \\ --
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "CharlieExecutorGUI"
+ScreenGui.Parent = game:GetService("CoreGui") -- Try CoreGui first for security
+
+if not ScreenGui.Parent then
+    ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+end
+
+local Frame = Instance.new("Frame")
+Frame.Name = "MainFrame"
+Frame.Size = UDim2.new(0, 220, 0, 160)
+Frame.Position = UDim2.new(0.5, -110, 0.5, -80)
+Frame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+Frame.BorderSizePixel = 0
+Frame.Active = true
+Frame.Draggable = true
+Frame.Parent = ScreenGui
+
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim.new(0, 8)
+UICorner.Parent = Frame
+
+local Title = Instance.new("TextLabel")
+Title.Text = "Universal Script"
+Title.Size = UDim2.new(1, 0, 0, 30)
+Title.BackgroundTransparency = 1
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 16
+Title.Parent = Frame
+
+local TitleLine = Instance.new("Frame")
+TitleLine.Size = UDim2.new(1, 0, 0, 1)
+TitleLine.Position = UDim2.new(0, 0, 0, 30)
+TitleLine.BackgroundColor3 = Color3.fromRGB(255, 0, 0)
+TitleLine.BorderSizePixel = 0
+TitleLine.Parent = Frame
+
+-- Helper Function for Buttons
+local function CreateToggle(name, position, callback)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0.9, 0, 0, 35)
+    btn.Position = position
+    btn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.Text = name .. ": OFF"
+    btn.Font = Enum.Font.Gotham
+    btn.TextSize = 14
+    btn.Parent = Frame
+    
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 6)
+    corner.Parent = btn
+    
+    btn.MouseButton1Click:Connect(function()
+        local state = callback()
+        btn.Text = name .. ": " .. (state and "ON" or "OFF")
+        btn.BackgroundColor3 = state and Color3.fromRGB(0, 150, 0) or Color3.fromRGB(40, 40, 40)
+    end)
+end
+
+CreateToggle("TriggerBot", UDim2.new(0.05, 0, 0, 45), function()
+    Config.TriggerBot = not Config.TriggerBot
+    return Config.TriggerBot
+end)
+
+CreateToggle("ESP", UDim2.new(0.05, 0, 0, 90), function()
+    Config.ESP = not Config.ESP
+    
+    -- Cleanup if turned off
+    if not Config.ESP then
+        for _, p in pairs(Players:GetPlayers()) do
+            if p.Character then
+                for _, v in pairs(p.Character:GetChildren()) do
+                    if v.Name == "CharlieESP" then v:Destroy() end
+                end
+            end
+        end
+    end
+    
+    return Config.ESP
+end)
+
+-- // TriggerBot Logic \\ --
+RunService.RenderStepped:Connect(function()
+    if Config.TriggerBot then
+        local target = Mouse.Target
+        if target and target.Parent then
+            local character = target.Parent
+            local humanoid = character:FindFirstChild("Humanoid")
+            
+            if humanoid and humanoid.Health > 0 then
+                local player = Players:GetPlayerFromCharacter(character)
+                if player and player ~= LocalPlayer then
+                    -- Team Check
+                    if Config.TeamCheck and player.Team == LocalPlayer.Team then return end
+                    
+                    -- Click
+                    mouse1press()
+                    task.wait()
+                    mouse1release()
+                end
+            end
+        end
+    end
+end)
+
+-- // ESP Logic \\ --
+local function UpdateESP(player)
+    if not Config.ESP then return end
+    if player == LocalPlayer then return end
+    
+    local char = player.Character
+    if char and char:FindFirstChild("HumanoidRootPart") and char:FindFirstChild("Head") then
+        local hrp = char.HumanoidRootPart
+        local head = char.Head
+        
+        -- 1. Highlight Box
+        if not char:FindFirstChild("CharlieESP_Box") then
+            local hl = Instance.new("Highlight")
+            hl.Name = "CharlieESP_Box"
+            hl.Adornee = char
+            hl.FillTransparency = 1
+            hl.OutlineColor = Color3.fromRGB(255, 0, 0)
+            hl.OutlineTransparency = 0
+            hl.Parent = char
+        end
+        
+        -- 2. Name Tag (Top)
+        if not head:FindFirstChild("CharlieESP_Name") then
+            local bg = Instance.new("BillboardGui")
+            bg.Name = "CharlieESP_Name"
+            bg.Adornee = head
+            bg.Size = UDim2.new(0, 100, 0, 30)
+            bg.StudsOffset = Vector3.new(0, 2, 0)
+            bg.AlwaysOnTop = true
+            bg.Parent = head
+            
+            local lbl = Instance.new("TextLabel")
+            lbl.Size = UDim2.new(1, 0, 1, 0)
+            lbl.BackgroundTransparency = 1
+            lbl.Text = player.Name
+            lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+            lbl.Font = Enum.Font.GothamBold
+            lbl.TextStrokeTransparency = 0
+            lbl.TextSize = 13
+            lbl.Parent = bg
+        end
+        
+        -- 3. Health Bar (Side - Left)
+        if not hrp:FindFirstChild("CharlieESP_Health") then
+            local bg = Instance.new("BillboardGui")
+            bg.Name = "CharlieESP_Health"
+            bg.Adornee = hrp
+            bg.Size = UDim2.new(0, 5, 0, 60) -- Tall thin bar
+            bg.StudsOffset = Vector3.new(-3, 0, 0) -- Offset to left
+            bg.AlwaysOnTop = true
+            bg.Parent = hrp
+            
+            local barBg = Instance.new("Frame")
+            barBg.Size = UDim2.new(1, 0, 1, 0)
+            barBg.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+            barBg.BorderSizePixel = 0
+            barBg.Parent = bg
+            
+            local barFill = Instance.new("Frame")
+            barFill.Size = UDim2.new(1, 0, 1, 0)
+            barFill.BackgroundColor3 = Color3.fromRGB(0, 255, 0)
+            barFill.BorderSizePixel = 0
+            barFill.Parent = barBg
+            
+            -- Health Update Loop
+            local hum = char:FindFirstChild("Humanoid")
+            if hum then
+                local conn
+                conn = hum.HealthChanged:Connect(function()
+                    if not char.Parent then conn:Disconnect() return end
+                    local hpPercent = hum.Health / hum.MaxHealth
+                    barFill.Size = UDim2.new(1, 0, hpPercent, 0)
+                    barFill.Position = UDim2.new(0, 0, 1 - hpPercent, 0) -- Grow from bottom
+                    barFill.BackgroundColor3 = Color3.fromHSV(hpPercent * 0.3, 1, 1) -- Green to Red
+                end)
+            end
+        end
+    end
+end
+
+-- Connect Events
+RunService.Stepped:Connect(function()
+    if Config.ESP then
+        for _, p in pairs(Players:GetPlayers()) do
+            UpdateESP(p)
+        end
+    end
+end)
+
+-- Initial Load
+for _, p in pairs(Players:GetPlayers()) do
+    UpdateESP(p)
+    p.CharacterAdded:Connect(function()
+        task.wait(0.5) -- Wait for character to load fully
+        UpdateESP(p)
+    end)
+end
+
+Players.PlayerAdded:Connect(function(p)
+    p.CharacterAdded:Connect(function()
+        task.wait(0.5)
+        UpdateESP(p)
+    end)
+end)
